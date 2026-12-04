@@ -25,9 +25,9 @@ markerSizeControl.onAdd = function () {
 
     const slider = L.DomUtil.create('input', 'marker-size-slider', container);
     slider.type = 'range';
-    slider.min = '50';
-    slider.max = '1000';
-    slider.step = '50';
+    slider.min = '25';
+    slider.max = '500';
+    slider.step = '25';
     slider.value = String(markerRadiusMeters);
     slider.setAttribute('aria-label', 'マーカーの半径（メートル）');
 
@@ -38,9 +38,9 @@ markerSizeControl.onAdd = function () {
 markerSizeControl.addTo(map);
 
 const facilityTypes = [
-    { name: 'コンビニ', filePath: './data/json/convenience.json', color: '#1e88e5' },
-    { name: '病院', filePath: './data/json/hospital.json', color: '#e53935' },
-    { name: 'スーパー', filePath: './data/json/supermarket.json', color: '#1e10e5' }
+    { name: 'コンビニ', filePath: './data/json/convenience.json', color: '#00a000' },
+    { name: '病院', filePath: './data/json/hospital.json', color: '#ff2070' },
+    { name: 'スーパー', filePath: './data/json/supermarket.json', color: '#0080ff' }
 ];
 
 // 施設の種類とマーカー色を地図上に表示する凡例
