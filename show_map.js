@@ -3,6 +3,40 @@ var map = L.map('map').setView([34.69375, 135.5009], 13);
 var osm = L.tileLayer('http://tile.openstreetmap.jp/{z}/{x}/{y}.png', {attribution: "<a href='http://osm.org/copyright' target='_blank'>OpenStreetMap</a> contributors"});
 osm.addTo(map);
 
+let markerRadiusMeters = 100;
+const markers = [];
+
+function changeMarkerSize(radiusMeters) {
+    markerRadiusMeters = Number(radiusMeters);
+    markers.forEach(marker => marker.setRadius(markerRadiusMeters));
+    markerRadiusLabel.textContent = `${markerRadiusMeters} m`;
+}
+
+// マーカーの大きさをメートル単位で変更するスライダー
+const markerSizeControl = L.control({ position: 'topright' });
+let markerRadiusLabel;
+markerSizeControl.onAdd = function () {
+    const container = L.DomUtil.create('div', 'marker-size-control');
+    const title = L.DomUtil.create('label', 'marker-size-title', container);
+    title.textContent = 'マーカーサイズ';
+
+    markerRadiusLabel = L.DomUtil.create('output', 'marker-size-value', container);
+    markerRadiusLabel.textContent = `${markerRadiusMeters} m`;
+
+    const slider = L.DomUtil.create('input', 'marker-size-slider', container);
+    slider.type = 'range';
+    slider.min = '50';
+    slider.max = '1000';
+    slider.step = '50';
+    slider.value = String(markerRadiusMeters);
+    slider.setAttribute('aria-label', 'マーカーの半径（メートル）');
+
+    L.DomEvent.disableClickPropagation(container);
+    L.DomEvent.on(slider, 'input', event => changeMarkerSize(event.target.value));
+    return container;
+};
+markerSizeControl.addTo(map);
+
 const facilityTypes = [
     { name: 'コンビニ', filePath: './data/json/convenience.json', color: '#1e88e5' },
     { name: '病院', filePath: './data/json/hospital.json', color: '#e53935' },
@@ -33,12 +67,13 @@ legend.addTo(map);
 function createMarker(place, color) {
     const [longitude, latitude] = place.geometry.coordinates;
 
-    const marker = L.circleMarker([latitude, longitude], {
-        radius: 8,
+    const marker = L.circle([latitude, longitude], {
+        radius: markerRadiusMeters,
         color,
         fillColor: color,
-        fillOpacity: 0.8
+        fillOpacity: 0.5
     }).addTo(map);
+    markers.push(marker);
     const popup = document.createElement('div');
     const name = document.createElement('strong');
     name.textContent = place.properties.name || place.properties.brand || '名称未設定';
