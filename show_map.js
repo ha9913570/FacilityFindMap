@@ -1,106 +1,110 @@
-// OpenStreetMapを表示
-var map = L.map('map').setView([34.69375, 135.5009], 13);
-var osm = L.tileLayer('http://tile.openstreetmap.jp/{z}/{x}/{y}.png', {attribution: "<a href='http://osm.org/copyright' target='_blank'>OpenStreetMap</a> contributors"});
-osm.addTo(map);
-
-let markerRadiusMeters = 100;
-const markers = [];
-
-function changeMarkerSize(radiusMeters) {
-    markerRadiusMeters = Number(radiusMeters);
-    markers.forEach(marker => marker.setRadius(markerRadiusMeters));
-    markerRadiusLabel.textContent = `${markerRadiusMeters} m`;
-}
-
-// マーカーの大きさをメートル単位で変更するスライダー
-const markerSizeControl = L.control({ position: 'topright' });
-let markerRadiusLabel;
-markerSizeControl.onAdd = function () {
-    const container = L.DomUtil.create('div', 'marker-size-control');
-    const title = L.DomUtil.create('label', 'marker-size-title', container);
-    title.textContent = 'マーカーサイズ';
-
-    markerRadiusLabel = L.DomUtil.create('output', 'marker-size-value', container);
-    markerRadiusLabel.textContent = `${markerRadiusMeters} m`;
-
-    const slider = L.DomUtil.create('input', 'marker-size-slider', container);
-    slider.type = 'range';
-    slider.min = '25';
-    slider.max = '500';
-    slider.step = '25';
-    slider.value = String(markerRadiusMeters);
-    slider.setAttribute('aria-label', 'マーカーの半径（メートル）');
-
-    L.DomEvent.disableClickPropagation(container);
-    L.DomEvent.on(slider, 'input', event => changeMarkerSize(event.target.value));
-    return container;
-};
-markerSizeControl.addTo(map);
-
-const facilityTypes = [
-    { name: 'コンビニ', filePath: './data/json/convenience.json', color: '#00a000' },
-    { name: '病院', filePath: './data/json/hospital.json', color: '#ff2070' },
-    { name: 'スーパー', filePath: './data/json/supermarket.json', color: '#0080ff' }
-];
-
-// 施設の種類とマーカー色を地図上に表示する凡例
-const legend = L.control({ position: 'bottomright' });
-legend.onAdd = function () {
-    const container = L.DomUtil.create('div', 'map-legend');
-    const title = document.createElement('strong');
-    title.textContent = '施設の種類';
-    container.append(title);
-
-    facilityTypes.forEach(({ name, color }) => {
-        const row = document.createElement('div');
-        const marker = document.createElement('span');
-        marker.className = 'legend-marker';
-        marker.style.backgroundColor = color;
-        row.append(marker, document.createTextNode(name));
-        container.append(row);
+function initializeMap() {
+    const map = L.map('map').setView([34.69375, 135.5009], 13);
+    const osm = L.tileLayer('http://tile.openstreetmap.jp/{z}/{x}/{y}.png', {
+        attribution: "<a href='http://osm.org/copyright' target='_blank'>OpenStreetMap</a> contributors"
     });
-    return container;
-};
-legend.addTo(map);
+    osm.addTo(map);
 
-// 指定した座標に指定した色のマーカー(円)を作る関数
-function createMarker(place, color) {
-    const [longitude, latitude] = place.geometry.coordinates;
+    let markerRadiusMeters = 100;
+    const markers = [];
+    const facilityTypes = [
+        { name: 'コンビニ', filePath: './data/json/convenience.json', color: '#00a000' },
+        { name: '病院', filePath: './data/json/hospital.json', color: '#ff2070' },
+        { name: 'スーパー', filePath: './data/json/supermarket.json', color: '#0080ff' }
+    ];
 
-    const marker = L.circle([latitude, longitude], {
-        radius: markerRadiusMeters,
-        color,
-        fillColor: color,
-        fillOpacity: 0.5
-    }).addTo(map);
-    markers.push(marker);
-    const popup = document.createElement('div');
-    const name = document.createElement('strong');
-    name.textContent = place.properties.name || place.properties.brand || '名称未設定';
-    popup.append(name);
-    marker.bindPopup(popup);
-    return marker;
-}
+    // マーカーサイズのラベルを更新する
+    function changeMarkerSize(radiusMeters, radiusLabel) {
+        markerRadiusMeters = Number(radiusMeters);
+        markers.forEach(marker => marker.setRadius(markerRadiusMeters));
+        radiusLabel.textContent = `${markerRadiusMeters} m`;
+    }
 
-// jsonを読み取ってマーカーを作る関数
-async function createMarkersFromJson(filePath, color) {
-    return fetch(filePath)
-    .then(response => {
-        if (!response.ok) {
-            throw new Error(`JSONの読み込みに失敗しました: ${response.status}`);
+    // マーカーの大きさをメートル単位で変更するスライダーを地図に追加する
+    function addMarkerSizeControl() {
+        const markerSizeControl = L.control({ position: 'topright' });
+        markerSizeControl.onAdd = function () {
+            const container = L.DomUtil.create('div', 'marker-size-control');
+            const title = L.DomUtil.create('label', 'marker-size-title', container);
+            title.textContent = 'マーカーサイズ';
+
+            const radiusLabel = L.DomUtil.create('output', 'marker-size-value', container);
+            radiusLabel.textContent = `${markerRadiusMeters} m`;
+
+            const slider = L.DomUtil.create('input', 'marker-size-slider', container);
+            slider.type = 'range';
+            slider.min = '25';
+            slider.max = '750';
+            slider.step = '25';
+            slider.value = String(markerRadiusMeters);
+            slider.setAttribute('aria-label', 'マーカーの半径（メートル）');
+
+            L.DomEvent.disableClickPropagation(container);
+            L.DomEvent.on(slider, 'input', event => changeMarkerSize(event.target.value, radiusLabel));
+            return container;
+        };
+        markerSizeControl.addTo(map);
+    }
+
+    // 施設の種類とマーカー色を表示する凡例を追加する
+    function addLegend() {
+        const legend = L.control({ position: 'bottomright' });
+        legend.onAdd = function () {
+            const container = L.DomUtil.create('div', 'map-legend');
+            const title = document.createElement('strong');
+            title.textContent = '施設の種類';
+            container.append(title);
+
+            facilityTypes.forEach(({ name, color }) => {
+                const row = document.createElement('div');
+                const marker = document.createElement('span');
+                marker.className = 'legend-marker';
+                marker.style.backgroundColor = color;
+                row.append(marker, document.createTextNode(name));
+                container.append(row);
+            });
+            return container;
+        };
+        legend.addTo(map);
+    }
+
+    // 座標と色をもとにマーカーを作成する
+    function createMarker(place, color) {
+        const [longitude, latitude] = place.geometry.coordinates;
+        const marker = L.circle([latitude, longitude], {
+            radius: markerRadiusMeters,
+            color,
+            fillColor: color,
+            fillOpacity: 0.5
+        }).addTo(map);
+        markers.push(marker);
+
+        const popup = document.createElement('div');
+        const name = document.createElement('strong');
+        name.textContent = place.properties.name || place.properties.brand || '名称未設定';
+        popup.append(name);
+        marker.bindPopup(popup);
+        return marker;
+    }
+
+    // JSONを読み込んで施設のマーカーを作成する
+    async function createMarkersFromJson(filePath, color) {
+        try {
+            const response = await fetch(filePath);
+            if (!response.ok) {
+                throw new Error(`JSONの読み込みに失敗しました: ${response.status}`);
+            }
+            const data = await response.json();
+            return data.features.map(place => createMarker(place, color));
+        } catch (error) {
+            console.error(`${filePath} の読み込みに失敗しました`, error);
+            return [];
         }
-        return response.json();
-    })
-    .then(data => {
-        return data.features.map(place => createMarker(place, color))
-    })
-    .catch(error => {
-        console.error(`${filePath} の読み込みに失敗しました`, error);
-        return [];
-    });
+    }
+
+    addMarkerSizeControl();
+    addLegend();
+    facilityTypes.forEach(({ filePath, color }) => createMarkersFromJson(filePath, color));
 }
 
-// テスト用jsonを読み込んでマーカーを作る
-Promise.all([
-    ...facilityTypes.map(({ filePath, color }) => createMarkersFromJson(filePath, color))
-])
+initializeMap();
