@@ -6,7 +6,8 @@ function initializeMap() {
     osm.addTo(map);
 
     let markerRadiusMeters = 100;
-    const markers = [];
+    const markers = new Set();
+    const facilityLayers = [];
     const facilityTypes = [
         { name: 'コンビニ', filePath: './data/json/convenience.json', color: '#00a000' },
         { name: '病院', filePath: './data/json/hospital.json', color: '#ff2070' },
@@ -76,35 +77,62 @@ function initializeMap() {
             color,
             fillColor: color,
             fillOpacity: 0.5
-        }).addTo(map);
-        markers.push(marker);
+        });
 
         const popup = document.createElement('div');
         const name = document.createElement('strong');
         name.textContent = place.properties.name || place.properties.brand || '名称未設定';
         popup.append(name);
         marker.bindPopup(popup);
+        marker.addTo(map);
+        markers.add(marker);
         return marker;
     }
 
-    // JSONを読み込んで施設のマーカーを作成する
-    async function createMarkersFromJson(filePath, color) {
+    // 現在の地図表示範囲に含まれる施設だけマーカーとして表示する
+    function updateVisibleMarkers() {
+        const bounds = map.getBounds();
+
+        facilityLayers.forEach(({ places, color, visibleMarkers }) => {
+            places.forEach((place, index) => {
+                const [longitude, latitude] = place.geometry.coordinates;
+                const isVisible = bounds.contains([latitude, longitude]);
+                const marker = visibleMarkers.get(index);
+
+                if (isVisible && !marker) {
+                    visibleMarkers.set(index, createMarker(place, color));
+                } else if (!isVisible && marker) {
+                    map.removeLayer(marker);
+                    markers.delete(marker);
+                    visibleMarkers.delete(index);
+                }
+            });
+        });
+    }
+
+    // JSONを読み込んで施設データを保持し、表示範囲内のマーカーを更新する
+    async function loadPlaces(filePath, color) {
         try {
             const response = await fetch(filePath);
             if (!response.ok) {
                 throw new Error(`JSONの読み込みに失敗しました: ${response.status}`);
             }
             const data = await response.json();
-            return data.features.map(place => createMarker(place, color));
+            facilityLayers.push({
+                places: data.features,
+                color,
+                visibleMarkers: new Map()
+            });
+            updateVisibleMarkers();
         } catch (error) {
             console.error(`${filePath} の読み込みに失敗しました`, error);
-            return [];
         }
     }
 
     addMarkerSizeControl();
     addLegend();
-    facilityTypes.forEach(({ filePath, color }) => createMarkersFromJson(filePath, color));
+    map.on('moveend', updateVisibleMarkers);
+    facilityTypes.forEach(({ filePath, color }) => loadPlaces(filePath, color));
 }
 
 initializeMap();
